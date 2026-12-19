@@ -1,0 +1,8 @@
+services:
+  pokerlab:
+    build: .
+    ports: ["3000:3000"]
+    volumes: ["pokerlab-data:/data"]
+    restart: unless-stopped
+volumes:
+  pokerlab-data:
