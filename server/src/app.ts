@@ -5,7 +5,7 @@ import { parseCards } from './poker/cards.js';
 import { equity } from './poker/equity.js';
 import { parseRange, ALL_CLASSES, comboCount, classCombos } from './poker/ranges.js';
 import { POSITIONS, RFI, chartGrid, shouldOpen, type Position } from './poker/charts.js';
-import { LESSONS, lessonSummaries, publicLesson, gradeLesson } from './lessons.js';
+import { LESSONS, lessonSummaries, starsFor } from './lessons.js';
 import { askCoach, coachConfigFromEnv, type CoachConfig } from './coach.js';
 import { cardStr } from './poker/cards.js';
 
@@ -58,17 +58,17 @@ export function createApp(db: Database.Database, opts: AppOptions = {}) {
   });
   app.get('/api/lessons/:id', (c) => {
     const l = LESSONS.find((x) => x.id === c.req.param('id'));
-    return l ? c.json(publicLesson(l)) : c.json({ error: 'not found' }, 404);
+    return l ? c.json(l) : c.json({ error: 'not found' }, 404);
   });
-  app.post('/api/lessons/:id/submit', async (c) => {
+  app.post('/api/lessons/:id/complete', async (c) => {
     const l = LESSONS.find((x) => x.id === c.req.param('id'));
     if (!l) return c.json({ error: 'not found' }, 404);
-    const { answers } = await c.req.json<{ answers: number[] }>();
-    const g = gradeLesson(l, answers ?? []);
+    const { mistakes } = await c.req.json<{ mistakes: number }>();
+    const stars = starsFor(Math.max(0, Math.floor(Number(mistakes) || 0)));
     db.prepare(`INSERT INTO lesson_progress (user_id, lesson_id, stars) VALUES (?, ?, ?)
       ON CONFLICT(user_id, lesson_id) DO UPDATE SET stars = MAX(stars, excluded.stars), updated_at = CURRENT_TIMESTAMP`)
-      .run(c.get('uid'), l.id, g.stars);
-    return c.json(g);
+      .run(c.get('uid'), l.id, stars);
+    return c.json({ stars });
   });
 
   // ---- Preflop range trainer ----

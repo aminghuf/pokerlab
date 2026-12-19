@@ -20,19 +20,18 @@ describe('api', () => {
     expect((await post(app, '/api/equity', { hand: 'AhKd', board: 'Ah2c3d' })).status).toBe(400);
   });
 
-  it('lessons: list, hide answers, grade, persist best stars per profile', async () => {
+  it('lessons: list, fetch, stars persist (best only) per profile', async () => {
     const app = mk();
     const lesson = await (await app.request('/api/lessons/pot-odds')).json() as any;
-    expect(lesson.quiz[0]).not.toHaveProperty('answer');
-    const bad = await (await post(app, '/api/lessons/pot-odds/submit', { answers: [0, 0] })).json() as any;
-    expect(bad.stars).toBe(0);
-    const good = await (await post(app, '/api/lessons/pot-odds/submit', { answers: [1, 1] })).json() as any;
-    expect(good.stars).toBe(3);
-    await post(app, '/api/lessons/pot-odds/submit', { answers: [0, 0] }); // doesn't lower stars
+    expect(lesson.steps.length).toBeGreaterThan(3);
+    expect((await post(app, '/api/lessons/pot-odds/complete', { mistakes: 5 })).status).toBe(200);
+    expect(((await (await post(app, '/api/lessons/pot-odds/complete', { mistakes: 0 })).json()) as any).stars).toBe(3);
+    await post(app, '/api/lessons/pot-odds/complete', { mistakes: 9 }); // doesn't lower stars
     const list = await (await app.request('/api/lessons', { headers: { 'x-profile': 'tester' } })).json() as any[];
     expect(list.find((l) => l.id === 'pot-odds').stars).toBe(3);
     const other = await (await app.request('/api/lessons', { headers: { 'x-profile': 'other' } })).json() as any[];
     expect(other.find((l) => l.id === 'pot-odds').stars).toBe(0);
+    expect((await app.request('/api/lessons/nope')).status).toBe(404);
   });
 
   it('trainer: spot → answer → stats, and misses come back', async () => {
